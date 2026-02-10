@@ -1,0 +1,14 @@
+{
+  "name": "agent-ibrahim-backend",
+  "version": "1.0.0",
+  "description": "Backend for Agent Ibrahim - Real Estate Social Media Automation",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.95.3",
+    "dotenv": "^17.2.4",
+    "express": "^5.2.1"
+  }
+}
