@@ -1,5 +1,3 @@
-import supabase from "./supabaseClient.js";
-
 // Check that a property has valid data before saving
 function validateProperty(property) {
   const errors = [];
@@ -35,7 +33,7 @@ function validateProperty(property) {
 }
 
 // Insert a single property into the database
-export async function insertProperty(property) {
+export async function insertProperty(supabase, property) {
   const errors = validateProperty(property);
   if (errors.length > 0) {
     return { success: false, data: null, errors };
@@ -54,7 +52,7 @@ export async function insertProperty(property) {
 }
 
 // Read all properties from the database
-export async function getAllProperties() {
+export async function getAllProperties(supabase) {
   const { data, error } = await supabase
     .from("properties")
     .select("*");
@@ -67,7 +65,7 @@ export async function getAllProperties() {
 }
 
 // Read properties that belong to a specific branch
-export async function getPropertiesByBranch(branchId) {
+export async function getPropertiesByBranch(supabase, branchId) {
   if (typeof branchId !== "number" || branchId <= 0) {
     return { success: false, data: null, errors: ["branchId must be a positive number"] };
   }

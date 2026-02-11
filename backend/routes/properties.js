@@ -9,8 +9,8 @@ router.get("/", async (req, res) => {
   const branchId = req.query.branch_id;
 
   const result = branchId
-    ? await getPropertiesByBranch(Number(branchId))
-    : await getAllProperties();
+    ? await getPropertiesByBranch(req.supabase, Number(branchId))
+    : await getAllProperties(req.supabase);
 
   const status = result.success ? 200 : 400;
   res.status(status).json(result);
@@ -18,7 +18,7 @@ router.get("/", async (req, res) => {
 
 // POST /api/properties → create a new property
 router.post("/", async (req, res) => {
-  const result = await insertProperty(req.body);
+  const result = await insertProperty(req.supabase, req.body);
   const status = result.success ? 201 : 400;
   res.status(status).json(result);
 });

@@ -1,4 +1,5 @@
 import express from "express";
+import { requireAuth } from "./middleware/auth.js";
 import propertyRoutes from "./routes/properties.js";
 import branchRoutes from "./routes/branches.js";
 
@@ -7,6 +8,9 @@ const PORT = 3000;
 
 // Allow the server to understand JSON in request bodies
 app.use(express.json());
+
+// All /api routes require authentication
+app.use("/api", requireAuth);
 
 // Mount routes
 app.use("/api/properties", propertyRoutes);

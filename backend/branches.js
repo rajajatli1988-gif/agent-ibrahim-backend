@@ -1,5 +1,3 @@
-import supabase from "./supabaseClient.js";
-
 // Check that a branch has valid data before saving
 function validateBranch(branch) {
   const errors = [];
@@ -16,7 +14,7 @@ function validateBranch(branch) {
 }
 
 // Insert a single branch into the database
-export async function createBranch(branch) {
+export async function createBranch(supabase, branch) {
   const errors = validateBranch(branch);
   if (errors.length > 0) {
     return { success: false, data: null, errors };
@@ -35,7 +33,7 @@ export async function createBranch(branch) {
 }
 
 // Read all branches from the database
-export async function getAllBranches() {
+export async function getAllBranches(supabase) {
   const { data, error } = await supabase
     .from("branches")
     .select("*");
