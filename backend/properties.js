@@ -39,9 +39,20 @@ export async function insertProperty(supabase, property) {
     return { success: false, data: null, errors };
   }
 
+  const clean = {
+    title: property.title,
+    price: property.price,
+    bedrooms: property.bedrooms,
+    bathrooms: property.bathrooms,
+    city: property.city,
+  };
+
+  if (property.description !== undefined) clean.description = property.description;
+  if (property.branch_id !== undefined) clean.branch_id = property.branch_id;
+
   const { data, error } = await supabase
     .from("properties")
-    .insert(property)
+    .insert(clean)
     .select();
 
   if (error) {
@@ -51,17 +62,21 @@ export async function insertProperty(supabase, property) {
   return { success: true, data, errors: [] };
 }
 
-// Read all properties from the database
-export async function getAllProperties(supabase) {
+// Read all properties from the database (paginated)
+export async function getAllProperties(supabase, { page = 1, limit = 20 } = {}) {
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
+
   const { data, error } = await supabase
     .from("properties")
-    .select("*");
+    .select("*")
+    .range(from, to);
 
   if (error) {
     return { success: false, data: null, errors: [error.message] };
   }
 
-  return { success: true, data, errors: [] };
+  return { success: true, data, pagination: { page, limit }, errors: [] };
 }
 
 // Read properties that belong to a specific branch

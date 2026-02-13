@@ -13,10 +13,13 @@ backend/
 ├── properties.js         # Service functions: insert and read properties
 ├── branches.js           # Service functions: insert and read branches
 ├── server.js             # Express API server
+├── middleware/
+│   └── auth.js           # JWT auth middleware
 ├── routes/
 │   ├── properties.js     # Property API routes
 │   └── branches.js       # Branch API routes
 ├── test.js               # Test script (6 tests for services)
+├── test-auth.js          # Full auth flow test (signup, JWT, CRUD, RLS)
 └── index.js              # Entry point (starts the API server)
 
 supabase/
@@ -24,7 +27,10 @@ supabase/
 └── migrations/
     ├── 20260210130000_create_properties_table.sql
     ├── 20260210143000_create_branches_table.sql
-    └── 20260210150000_add_branch_id_to_properties.sql
+    ├── 20260210150000_add_branch_id_to_properties.sql
+    ├── 20260210160000_add_user_id_to_branches.sql
+    ├── 20260210170000_secure_branches_rls.sql
+    └── 20260210180000_secure_properties_rls.sql
 ```
 
 ## Prerequisites
@@ -136,6 +142,7 @@ All routes return JSON in the format: `{ success, data, errors }`
 | id         | BIGINT       | Auto-generated unique number       |
 | name       | TEXT         | Branch name (required)             |
 | city       | TEXT         | City (required)                    |
+| user_id    | UUID         | Owner (references auth.users)      |
 | created_at | TIMESTAMPTZ  | Auto-set when row is created       |
 
 ## Service Functions
@@ -144,9 +151,9 @@ All functions return: `{ success, data, errors }`
 
 ### properties.js
 
-- **insertProperty(property)** — Validates and saves a property to the database.
-- **getAllProperties()** — Reads all properties from the database.
-- **getPropertiesByBranch(branchId)** — Reads properties for a specific branch.
+- **insertProperty(supabase, property)** — Validates and saves a property to the database.
+- **getAllProperties(supabase)** — Reads all properties from the database.
+- **getPropertiesByBranch(supabase, branchId)** — Reads properties for a specific branch.
 
 Validation rules for insertProperty:
 - `title`: required, must be text
@@ -159,17 +166,82 @@ Validation rules for insertProperty:
 
 ### branches.js
 
-- **createBranch(branch)** — Validates and saves a branch to the database.
-- **getAllBranches()** — Reads all branches from the database.
+- **createBranch(supabase, branch)** — Validates and saves a branch to the database.
+- **getAllBranches(supabase)** — Reads all branches from the database.
 
 Validation rules for createBranch:
 - `name`: required, must be text
 - `city`: required, must be text
 
+## Authentication & Authorization
+
+### How it works
+
+All `/api` routes require a valid JWT (JSON Web Token). The flow is:
+
+1. A user signs up or logs in via Supabase Auth
+2. Supabase returns a JWT — a long encoded string that proves who the user is
+3. The user sends this token with every API request in the `Authorization` header
+4. The server reads the token, creates a Supabase client that "acts as" that user
+5. Supabase RLS (Row Level Security) policies enforce data isolation at the database level
+
+### Example request header
+
+```
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+Requests without a valid token receive a `401` response:
+```json
+{ "success": false, "data": null, "errors": ["Missing or invalid Authorization header. Use: Bearer <token>"] }
+```
+
+### Data ownership model
+
+Users own data through a chain:
+
+```
+User (auth.users)
+  └── Branch (branches.user_id = auth.uid())
+        └── Property (properties.branch_id → branches.id)
+```
+
+- Each **branch** has a `user_id` linking it to a Supabase auth user
+- Each **property** belongs to a **branch** via `branch_id`
+- A user can only access branches where `user_id` matches their own ID
+- A user can only access properties whose branch belongs to them
+
+### RLS policies
+
+Both tables have Row Level Security enabled. The "Allow all access" policies have been replaced with strict per-user rules:
+
+**branches** — 4 policies (SELECT, INSERT, UPDATE, DELETE):
+- All check `user_id = auth.uid()`
+
+**properties** — 4 policies (SELECT, INSERT, UPDATE, DELETE):
+- All use an EXISTS subquery to verify the property's branch belongs to the authenticated user:
+  ```sql
+  EXISTS (
+    SELECT 1 FROM branches
+    WHERE branches.id = properties.branch_id
+    AND branches.user_id = auth.uid()
+  )
+  ```
+
+### Testing the auth flow
+
+With the server running (`node index.js`), run the auth test in a separate terminal:
+
+```
+cd backend
+node test-auth.js
+```
+
+This script signs up a test user, gets a JWT, creates a branch and property, and reads them back — verifying that RLS only returns the authenticated user's data. Requires "Confirm email" to be disabled in Supabase Auth settings.
+
 ## What's Next
 
 Future steps may include:
-- Authentication
 - Frontend UI
 - Social media account integration
 - Automated posting and scheduling

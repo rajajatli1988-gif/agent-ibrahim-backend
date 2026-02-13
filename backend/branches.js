@@ -20,9 +20,14 @@ export async function createBranch(supabase, branch) {
     return { success: false, data: null, errors };
   }
 
+  const clean = {
+    name: branch.name,
+    city: branch.city,
+  };
+
   const { data, error } = await supabase
     .from("branches")
-    .insert(branch)
+    .insert(clean)
     .select();
 
   if (error) {
@@ -32,15 +37,19 @@ export async function createBranch(supabase, branch) {
   return { success: true, data, errors: [] };
 }
 
-// Read all branches from the database
-export async function getAllBranches(supabase) {
+// Read all branches from the database (paginated)
+export async function getAllBranches(supabase, { page = 1, limit = 20 } = {}) {
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
+
   const { data, error } = await supabase
     .from("branches")
-    .select("*");
+    .select("*")
+    .range(from, to);
 
   if (error) {
     return { success: false, data: null, errors: [error.message] };
   }
 
-  return { success: true, data, errors: [] };
+  return { success: true, data, pagination: { page, limit }, errors: [] };
 }

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
+import { AppError } from "../utils/AppError.js";
 
 config();
 
@@ -11,11 +12,7 @@ export function requireAuth(req, res, next) {
   const header = req.headers.authorization;
 
   if (!header || !header.startsWith("Bearer ")) {
-    return res.status(401).json({
-      success: false,
-      data: null,
-      errors: ["Missing or invalid Authorization header. Use: Bearer <token>"],
-    });
+    return next(new AppError(401, "UNAUTHORIZED", "Missing or invalid Authorization header. Use: Bearer <token>"));
   }
 
   const token = header.split(" ")[1];
